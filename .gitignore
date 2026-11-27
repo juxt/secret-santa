@@ -10,3 +10,9 @@ __pycache__/
 5-dafny/*.pdb
 5-dafny/*.json
 5-dafny/4-doubling-fixed
+5-dafny/build/
+# Model checker working files
+states/
+_apalache-out/
+*_TTrace_*.tla
+*_TTrace_*.bin

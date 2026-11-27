@@ -1,4 +1,5 @@
-// Step 2: write the rules once, for an office of any size.
+// Not part of the talk's thread (step 2 is TLA+). Write the rules once,
+// for an office of any size.
 //
 // Alloy turns this into the same kind of formula Limboole solved, for every
 // office up to a bound, and checks them all. One spec instead of one formula

@@ -1,20 +1,32 @@
-// The fix: keep the skip as a remainder, doubling it mod n each year, so
-// the number never grows past the office size. Dafny proves it can't
-// overflow and that it agrees with 2^(year-1) mod n, for every year.
-// It also makes us write down an assumption we'd never have stated: the
-// office has at most 2^30 people, or doubling the remainder overflows.
+// The fix: double the remainder, not the number, so the skip never grows
+// past the office size. It works for every year. But doubling a remainder
+// can still overflow if the office is big enough, so Dafny makes us write
+// down a limit we'd never have thought of: at most 2^30 people.
 
 newtype int32 = x: int | -0x8000_0000 <= x < 0x8000_0000
 
 function Pow2(k: nat): nat { if k == 0 then 1 else 2 * Pow2(k - 1) }
 
-// x = k*n + r with r in [0, n) pins down the remainder. Dafny's own
-// arithmetic library proves this; the solver can't find it unaided.
+// A whole number of n's, at least one, is at least n.
+lemma AtLeastOneLot(d: int, n: int)
+  requires d >= 1 && n > 0
+  ensures d * n >= n
+{
+  if d > 1 {
+    AtLeastOneLot(d - 1, n);
+    assert d * n == (d - 1) * n + n;
+  }
+}
+
+// x = k*n + r with r in [0, n) pins down the remainder.
 lemma ModUnique(x: int, n: int, k: int, r: int)
   requires n > 0 && 0 <= r < n && x == k * n + r
   ensures x % n == r
 {
-  Std.Arithmetic.DivMod.LemmaFundamentalDivModConverse(x, n, k, r);
+  var q, m := x / n, x % n;
+  assert (q - k) * n == r - m;
+  if q > k { AtLeastOneLot(q - k, n); }
+  if q < k { AtLeastOneLot(k - q, n); assert (k - q) * n == m - r; }
 }
 
 // Doubling the remainder gives the remainder of the double.

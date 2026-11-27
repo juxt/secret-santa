@@ -1,6 +1,9 @@
-// The doubling skip, as a Java programmer would compute it, in 32-bit ints.
-// Dafny checks every arithmetic step can't overflow. The loop invariant is
-// the hint: what skip holds each time round the loop.
+// Step 5, part 2: a new requirement, "keep people guessing". The add-one
+// rule is too predictable, so the skip doubles each year: 1, 2, 4, 8, ...
+//
+// Skip, as a Java or Rust programmer would write it, in 32-bit ints. Dafny
+// checks that no arithmetic step can overflow. The loop invariant is the
+// hint: what skip holds each time round the loop.
 
 newtype int32 = x: int | -0x8000_0000 <= x < 0x8000_0000
 
@@ -27,7 +30,7 @@ lemma Pow2Grows(a: nat, b: nat)
 }
 
 method Skip(year: int32) returns (skip: int32)
-  requires 1 <= year <= 32   // change to 31 and it verifies
+  requires 1 <= year
   ensures skip as int == Pow2(year as nat - 1)
 {
   skip := 1;

@@ -11,6 +11,11 @@ command -v dafny >/dev/null || brew install dafny
 [ -f alloy.jar ] || curl -sSL -o alloy.jar \
   https://github.com/AlloyTools/org.alloytools.alloy/releases/download/v6.2.0/org.alloytools.alloy.dist.jar
 
+[ -f tla2tools.jar ] || curl -sSL -o tla2tools.jar \
+  https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+
+command -v quint >/dev/null || npm install -g @informalsystems/quint
+
 if [ ! -x limboole ]; then
   cd src
   curl -sSL -o picosat.tar.gz https://fmv.jku.at/picosat/picosat-965.tar.gz

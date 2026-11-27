@@ -11,7 +11,7 @@ does the work when the machine can't.
 | Step | Requirement | Tool | Gives up | Who does the work when it gets hard |
 | --- | --- | --- | --- | --- |
 | 1 | Draw names for our office of 4 | Limboole | "For every": one office at a time | You, writing a formula per office |
-| 2 | Write the rules once, for any office | Alloy | Size: every office, up to a bound | Nobody: it bets bugs show up small |
+| 2 | Run the draw, step by step | TLA+ | Size: every state, small offices only | Nobody: it bets bugs show up small |
 | 3 | Guarantee it for every office | Ivy | What you can say | You, rephrasing until it fits |
 | 4 | Drop the hat, use a circle rule | Z3 | A guaranteed answer | The solver searches, and can run out of time |
 | 5 | Ship the code | Dafny | Full automation | You, writing the hints |
@@ -25,7 +25,7 @@ Three things are worth having in a spec language:
 - **Automatic**: you press a button and get an answer.
 - **Complete**: the answer holds for every case, not just the ones that were checked.
 
-The halting problem means you can't have all three. Limboole and Alloy are automatic, but only
+The halting problem means you can't have all three. Limboole and TLA+ are automatic, but only
 cover the offices they're shown. Ivy is automatic and covers every office, because its language
 is restricted. Lean says anything and covers everything, but someone has to find the proof. Z3
 tries for all three and pays with a third answer, `unknown`. Dafny sits between Z3 and Lean: Z3
@@ -33,8 +33,8 @@ does the checking, and you give it hints whenever it gets stuck.
 
 ## Running the demos
 
-Install the tools with `bin/install-tools.sh` (Lean and Z3 are expected on `PATH`), then run each
-step's `run.sh`.
+Install the tools with `bin/install-tools.sh` (Lean, Z3, Java and Rust are expected on `PATH`),
+then run each step's `run.sh`.
 
 ### Step 1: Limboole
 
@@ -47,24 +47,26 @@ becomes the variable `Alice_Bob`, and an office of 4 has 16 of them. Limboole al
 **Wall:** there's no "for every office size", so every office needs its own formula. With 128
 people the formula is 50 MB, and it still says nothing about 129.
 
-### Step 2: Alloy
+### Step 2: TLA+
 
-`2-alloy/`. The rules are written once, in relational logic, and Alloy turns them into the same
-kind of formula as step 1 for every office up to a bound. It also has time, so the draw can
-change from year to year.
+`2-tla/`. The draw as a process: one person at a time takes a name from the hat, and anyone who
+gets their own name, or last year's, puts it back. TLC explores every state a small office can
+reach and checks the same four promises Ivy proves in step 3.
 
-- A draw for 4 people.
-- Present-opening chains always come back round: no counterexample in any office up to 6.
-- The office is one single chain: counterexample, two swaps among 4.
-- No repeats from one year to the next: works for 3, impossible for 2.
+- **The jam, found unasked.** TLC checks for deadlock by default: Bob draws Alice, Alice draws
+  Bob, and Carol is left holding her own name.
+- **The fix: if it jams, start that year's draw again.** No more deadlock. But "every draw
+  eventually finishes" fails: TLC finds a run that jams three different ways in turn and
+  restarts for ever. A random draw finishes almost surely, but that's a statement about
+  probability, and TLA+ can only say "always" and "eventually". Every single draw does happen
+  in the loop, so the fairness assumption can't rule it out either.
+- **Two people:** year 2 can never happen. The only names left are last year's.
 
-**Wall:** "No counterexample found. Assertion may be valid." Alloy says nothing about an office
-of 7.
+**Wall:** everything TLC says is about offices of 2 or 3. It says nothing about 4, let alone 400.
 
 ### Step 3: Ivy
 
-`3-ivy/`. The draw from the hat, one person at a time, with no bound on office size or number of
-years. Ivy proves every promise: nobody buys for themselves, one present each, one name each, no
+`3-ivy/`. The same draw as step 2, with no bound on office size or number of years. Ivy proves every promise: nobody buys for themselves, one present each, one name each, no
 repeats from last year.
 
 **Wall:** add the one promise every Secret Santa needs, "if you've drawn, you're holding a
@@ -78,8 +80,7 @@ promise.ivy: line 15: buys(X_h,Y_f)
 ```
 
 Ivy only accepts questions it can always settle, and following Alice's recipient's recipient for
-ever isn't one. Note also what was never stated: that the draw finishes. A hat can jam, with the
-last person holding their own name.
+ever isn't one. And Ivy can't even state what TLC found in step 2: that the draw finishes.
 
 ### Step 4: Z3
 
@@ -101,14 +102,25 @@ solver can promise an answer.
 `5-dafny/`. Real code, checked for every run. Dafny hands its proof obligations to Z3, so with no
 help it fails where Z3 did. The difference is that you can help.
 
-- Everyone buys for everyone, any office: fails with no hint. Add one line, the year in which i
-  buys for j, and it's proven.
-- New requirement, "keep people guessing": double the skip each year. Dafny flags `skip * 2` in
-  32-bit ints as a possible overflow. The Java we'd have shipped has seat 0 buying for seat −2 in
-  year 32, and repeating year 1 in year 33. Limit it to 31 years and it verifies.
-- The fix doubles the remainder instead of the number, so the skip never exceeds the office
-  size. Dafny proves it, and makes us write down an assumption we'd never have stated: at most
-  2^30 people.
+Everyone buys for everyone, any office: fails with no hint. Add one line, the year in which i
+buys for j, and it's proven.
+
+Then a new requirement, "keep people guessing": double the skip each year. The rest of the step
+follows one function, `Skip`, from naive to verified. Each version is one small edit, and each
+`requires` line is an assumption made visible.
+
+| File | Change | Dafny | What it means |
+| --- | --- | --- | --- |
+| `3-skip-naive` | Double a 32-bit int | Possible overflow | Shipped (`naive/`), year 32 has seat 0 buying for seat −2. Year 33: Java repeats year 1, Rust panics in debug and repeats year 1 in release |
+| `4-skip-31-years` | `requires year <= 31` | Verified | The overflow is still there, now written into the contract |
+| `5-skip-remainder` | Double the remainder | Verified, `requires n <= 2^30` | Every year works, but a new limit appears that nobody would have thought to state |
+| `boundary/Caller.java` | Call it from Java with 2 billion people | Not checked | The verified code returns wrong answers without any error. Java never saw the contract |
+| `6-skip-circle` | Compare with what's left of the circle | Verified, only `n >= 2` | Nothing can overflow. The same Java caller gets the right answers |
+
+`translate.sh` compiles a verified `Skip` to Java and Rust, builds both and runs them, leaving the
+generated sources in `5-dafny/build/`. The proof covers the Dafny program. The translation is
+trusted, not proven: the generated Rust even contains an `unsafe` block whose only justification
+is a `SAFETY:` comment.
 
 **Wall:** "there's always a bigger office where doubling is fair" can be stated, but not proven.
 The hint it needs is Artin's conjecture, open since 1927.
@@ -131,3 +143,12 @@ same rule and the same definition of fair as in Dafny, with no primes in either.
 rests on an AI-assisted formalisation of OpenAI's manuscript that nobody has independently
 reviewed, and `#print axioms` can't tell you that. And we proved the rule is fair, but never
 that it's secret: it's deterministic, so anyone can work out who's buying for them.
+
+## Also in the repo, outside the talk
+
+- `alloy/`: the draws as finished results rather than a process. Alloy compiles to the same
+  kind of SAT problem as Limboole, and can ask "can this happen?" directly: no repeats from year
+  to year is impossible for 2 people.
+- `quint/`: the TLA+ model in Quint's syntax, closer to TypeScript. It finds the jam only if you
+  ask: its random simulator can't tell a jam from an unlucky pick, and it runs TLC with
+  `-deadlock`, which turns TLC's jam check off.
