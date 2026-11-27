@@ -1,0 +1,15 @@
+#lang ivy1.7
+
+# The same draw, plus the one promise every Secret Santa needs:
+# if you've drawn from the hat, you're holding someone's name.
+#
+#     for every person X there exists a person Y such that X buys for Y
+#
+# Ivy refuses. "For every person there's a person" lets the solver follow
+# Alice's recipient's recipient's recipient for ever, so the question is no
+# longer one a machine is guaranteed to settle. Ivy won't try: it tells you
+# where the cycle is and asks you to say it differently.
+
+include santa
+
+invariant [drawn_means_holding_a_name]  drawn(X) -> exists Y. buys(X, Y)

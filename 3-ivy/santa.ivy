@@ -1,0 +1,58 @@
+#lang ivy1.7
+
+# Step 3: guarantee it for every office, of any size, every year.
+#
+# The draw from the hat, one person at a time. Ivy proves the invariants
+# below for every number of people and every sequence of draws, with no
+# bound. It manages that because the language only lets us say things in a
+# shape whose questions a machine can always settle.
+
+type person
+
+relation buys(X:person, Y:person)       # this year's draw so far
+relation lastYear(X:person, Y:person)   # last year's draw
+relation drawn(X:person)                # X has taken a name from the hat
+relation inHat(X:person)                # X's name is still in the hat
+
+after init {
+    buys(X, Y) := false;
+    lastYear(X, Y) := false;
+    drawn(X) := false;
+    inHat(X) := true;
+}
+
+# p takes q's name from the hat. If it's their own name, or the person they
+# bought for last year, they put it back and try again.
+action draw(p:person, q:person) = {
+    require ~drawn(p);
+    require inHat(q);
+    require q ~= p;
+    require ~lastYear(p, q);
+    buys(p, q) := true;
+    drawn(p) := true;
+    inHat(q) := false;
+}
+
+# Everyone has drawn: this year's draw becomes last year's, and the names go
+# back in the hat.
+action newYear = {
+    require forall X. drawn(X);
+    lastYear(X, Y) := buys(X, Y);
+    buys(X, Y) := false;
+    drawn(X) := false;
+    inHat(X) := true;
+}
+
+export draw
+export newYear
+
+# What the office was promised.
+invariant [nobody_buys_for_themselves]  ~buys(X, X)
+invariant [one_present_each]            buys(X, Z) & buys(Y, Z) -> X = Y
+invariant [one_name_each]               buys(X, Y) & buys(X, Z) -> Y = Z
+invariant [no_repeats]                  ~(buys(X, Y) & lastYear(X, Y))
+
+# What it takes to prove them: facts about the hat that hold at every step.
+invariant [buyers_have_drawn]           buys(X, Y) -> drawn(X)
+invariant [drawn_names_leave_the_hat]   buys(X, Y) -> ~inHat(Y)
+invariant [last_year_was_valid]         ~lastYear(X, X) & (lastYear(X, Z) & lastYear(Y, Z) -> X = Y)

@@ -1,0 +1,12 @@
+tools/
+.lake/
+*.pyc
+__pycache__/
+# Dafny's C# build output
+5-dafny/obj/
+5-dafny/*.cs
+5-dafny/*.csproj
+5-dafny/*.dll
+5-dafny/*.pdb
+5-dafny/*.json
+5-dafny/4-doubling-fixed
