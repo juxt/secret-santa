@@ -13,7 +13,7 @@ does the work when the machine can't.
 | 1 | Draw names for our office of 4 | Limboole | "For every": one office at a time | You, writing a formula per office |
 | 2 | Run the draw, step by step | TLA+ | Size: every state, small offices only | Nobody: it bets bugs show up small |
 | 3 | Guarantee it for every office | Ivy | What you can say | You, rephrasing until it fits |
-| 4 | Drop the hat, use a circle rule | Z3 | A guaranteed answer | The solver searches, and can run out of time |
+| 4 | Say what Ivy wouldn't; a rule that can't jam | Z3 | A guaranteed answer | The solver searches, and can run out of time |
 | 5 | Ship the code | Dafny | Full automation | You, writing the hints |
 | 6 | Does it scale for ever? | Lean | Automation altogether | You or an AI, writing the whole argument |
 
@@ -84,18 +84,25 @@ ever isn't one. And Ivy can't even state what TLC found in step 2: that the draw
 
 ### Step 4: Z3
 
-`4-z3/`. Drop the hat. Everyone sits in a circle, and in year y you buy for the person y seats
-round. Everyone has a recipient by construction, but the spec now needs arithmetic.
+`4-z3/`. Z3 is the engine underneath Ivy, used directly. It lets you say what Ivy won't
+(for every person there's a person, arithmetic) and tries to answer anyway. It starts on the
+same hat draw as steps 2 and 3, for any number of people.
 
-| File | Claim | Z3 | Verdict |
+| File | Question | Z3 | What it shows |
 | --- | --- | --- | --- |
-| `1-add-one-no-repeats` | Nobody repeats in years 1 to n−1, any office | No counterexample | Proven |
-| `2-add-one-covers-office-of-8` | Everyone buys for everyone, office of 8 | No counterexample | Verified |
-| `3-add-one-covers-every-office` | Everyone buys for everyone, any office | `timeout` | Unknown |
+| `1-ivy-refused-promise` | If you've drawn, you hold a name | Proven, instantly | Ivy's ceiling, fixed: Ivy refused only because Z3 might not answer |
+| `2-can-it-jam` | Can the draw jam? | Yes, office of 1 | Z3 picks the office size itself. A person alone can only draw their own name |
+| `3-can-it-jam-three-or-more` | Can it jam, with at least 3? | `timeout` | The cost: TLC answered this in under a second |
+| `4-can-it-jam-exactly-three` | Can it jam, with exactly 3? | Yes, instantly | Bound it and it's easy again |
+| `5-add-one-no-repeats` | Circle rule: nobody repeats | Proven | The hat can jam, so use a rule that can't. It needs arithmetic, which Ivy lacks |
+| `6-add-one-covers-office-of-8` | Everyone buys for everyone, office of 8 | Verified | |
+| `7-add-one-covers-every-office` | Everyone buys for everyone, any office | `timeout` | True, with a one-line proof Z3 can't find |
 
-**Wall:** file 3 is true, and the proof by hand is one line (i buys for j in year (j − i) mod n),
-but Z3 can't find it. Integer arithmetic with division by an unknown is past the point where any
-solver can promise an answer.
+Z3 gains on what you can say and loses on automation. Ivy's refused sentence is proven, but a
+question TLC settled in a second now has no answer.
+
+**Wall:** file 7 is true, and the proof by hand is one line (i buys for j in year (j − i) mod n),
+but Z3 can't find it.
 
 ### Step 5: Dafny
 
